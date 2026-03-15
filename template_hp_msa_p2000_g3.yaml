@@ -1,0 +1,488 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 7df96b18c230490a9a0a9e2307226338
+      name: Templates
+  templates:
+    - uuid: c52b95f2e92c48f18407229aba9efa99
+      template: 'HP MSA P2000 G3'
+      name: 'HP MSA P2000 G3'
+      groups:
+        - name: Templates
+      items:
+        - uuid: 3e2a5a3ca62146ae88e0488a621e4fd7
+          name: 'HP MSA: System health'
+          type: DEPENDENT
+          key: hpmsa.system.health
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.system.health
+          master_item:
+            key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+          triggers:
+            - uuid: 86936afc92c84838ae37edd07260b3c2
+              expression: 'last(/HP MSA P2000 G3/hpmsa.system.health)<>"OK"'
+              name: 'HP MSA: System health is degraded'
+              priority: HIGH
+        - uuid: e6b93fb3cbcf4c3a9b7c55b51464a3e5
+          name: 'HP MSA: System name'
+          type: DEPENDENT
+          key: hpmsa.system.name
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.system.name
+          master_item:
+            key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+        - uuid: ae5d4a57027b48a6b53d248ca2fda742
+          name: 'HP MSA: Product ID'
+          type: DEPENDENT
+          key: hpmsa.system.product_id
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.system.product_id
+          master_item:
+            key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+        - uuid: 91b621682423490ca9d6fb35f5746dd1
+          name: 'HP MSA: Serial number'
+          type: DEPENDENT
+          key: hpmsa.system.serial
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.system.serial
+          master_item:
+            key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+        - uuid: e5d59150092945bea29a5a39080e3830
+          name: 'HP MSA: Get data'
+          type: EXTERNAL
+          key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+          delay: 120s
+          history: '0'
+          value_type: TEXT
+          description: 'Master item that collects all data from HP MSA P2000 G3 via XML API'
+          timeout: 30s
+      discovery_rules:
+        - uuid: 618346137ec04529ac1892156b8927c1
+          name: 'Controller discovery'
+          type: DEPENDENT
+          key: hpmsa.controllers.discovery
+          lifetime: 30d
+          item_prototypes:
+            - uuid: 4668099d541040d58e480d6d8e5d31de
+              name: 'Controller {#CTRL_NAME}: Transfer rate'
+              type: DEPENDENT
+              key: 'hpmsa.ctrl.bps[{#CTRL_ID}]'
+              units: Bps
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.controller_stats[?(@.id=="{#CTRL_ID}")].bytes_per_second.first()'
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+            - uuid: 0702ee67e0cd4fc4a57a50a26aa1fab8
+              name: 'Controller {#CTRL_NAME}: Data read'
+              type: DEPENDENT
+              key: 'hpmsa.ctrl.data_read[{#CTRL_ID}]'
+              units: B
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.controller_stats[?(@.id=="{#CTRL_ID}")].data_read.first()'
+                - type: CHANGE_PER_SECOND
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+            - uuid: 9acf78a02e3a41a3b7fe21c169b20c5c
+              name: 'Controller {#CTRL_NAME}: Data written'
+              type: DEPENDENT
+              key: 'hpmsa.ctrl.data_written[{#CTRL_ID}]'
+              units: B
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.controller_stats[?(@.id=="{#CTRL_ID}")].data_written.first()'
+                - type: CHANGE_PER_SECOND
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+            - uuid: ec52017e0ccf4853a6d5fbcc21d73452
+              name: 'Controller {#CTRL_NAME}: Health'
+              type: DEPENDENT
+              key: 'hpmsa.ctrl.health[{#CTRL_ID}]'
+              value_type: TEXT
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.controllers[?(@.id=="{#CTRL_ID}")].health.first()'
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+              trigger_prototypes:
+                - uuid: 2b988b613d814361abc3ec467ccd37ac
+                  expression: 'last(/HP MSA P2000 G3/hpmsa.ctrl.health[{#CTRL_ID}])<>"OK"'
+                  name: 'Controller {#CTRL_NAME} health is not OK'
+                  priority: HIGH
+            - uuid: a081a8ab63e54153b1c389c526d48960
+              name: 'Controller {#CTRL_NAME}: IOPS'
+              type: DEPENDENT
+              key: 'hpmsa.ctrl.iops[{#CTRL_ID}]'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.controller_stats[?(@.id=="{#CTRL_ID}")].iops.first()'
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+            - uuid: 66a45a9766ae437294c09383da55facf
+              name: 'Controller {#CTRL_NAME}: Read operations'
+              type: DEPENDENT
+              key: 'hpmsa.ctrl.reads[{#CTRL_ID}]'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.controller_stats[?(@.id=="{#CTRL_ID}")].reads.first()'
+                - type: CHANGE_PER_SECOND
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+            - uuid: b42e68c120ef452f964596047eab005f
+              name: 'Controller {#CTRL_NAME}: Status'
+              type: DEPENDENT
+              key: 'hpmsa.ctrl.status[{#CTRL_ID}]'
+              value_type: TEXT
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.controllers[?(@.id=="{#CTRL_ID}")].status.first()'
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+              trigger_prototypes:
+                - uuid: 1e2fdfc1fd484aad821c7117ec5e8620
+                  expression: 'last(/HP MSA P2000 G3/hpmsa.ctrl.status[{#CTRL_ID}])<>"Operational"'
+                  name: 'Controller {#CTRL_NAME} is not operational'
+                  priority: HIGH
+            - uuid: 875a8121da8442c792833a2104ced84d
+              name: 'Controller {#CTRL_NAME}: Write operations'
+              type: DEPENDENT
+              key: 'hpmsa.ctrl.writes[{#CTRL_ID}]'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.controller_stats[?(@.id=="{#CTRL_ID}")].writes.first()'
+                - type: CHANGE_PER_SECOND
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+          graph_prototypes:
+            - uuid: 5824cc6b7c934f9c972a956d867ae9c4
+              name: 'Controller {#CTRL_NAME}: Bandwidth'
+              ymin_type_1: FIXED
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 2774A4
+                  item:
+                    host: 'HP MSA P2000 G3'
+                    key: 'hpmsa.ctrl.bps[{#CTRL_ID}]'
+            - uuid: 3a7dc99ce4bc4c169205a6dc50664f84
+              name: 'Controller {#CTRL_NAME}: IOPS'
+              ymin_type_1: FIXED
+              graph_items:
+                - color: 1A7C11
+                  item:
+                    host: 'HP MSA P2000 G3'
+                    key: 'hpmsa.ctrl.reads[{#CTRL_ID}]'
+                - sortorder: '1'
+                  color: F63100
+                  item:
+                    host: 'HP MSA P2000 G3'
+                    key: 'hpmsa.ctrl.writes[{#CTRL_ID}]'
+            - uuid: 414fe82ea6cf44318b7d221a763b4a31
+              name: 'Controller {#CTRL_NAME}: Transfer rate'
+              ymin_type_1: FIXED
+              graph_items:
+                - color: 1A7C11
+                  item:
+                    host: 'HP MSA P2000 G3'
+                    key: 'hpmsa.ctrl.data_read[{#CTRL_ID}]'
+                - sortorder: '1'
+                  color: F63100
+                  item:
+                    host: 'HP MSA P2000 G3'
+                    key: 'hpmsa.ctrl.data_written[{#CTRL_ID}]'
+          master_item:
+            key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+          lld_macro_paths:
+            - lld_macro: '{#CTRL_ID}'
+              path: $.id
+            - lld_macro: '{#CTRL_NAME}'
+              path: $.controller_id
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.controllers
+        - uuid: a46f8f552da44ef5bad60662c5782494
+          name: 'Disk discovery'
+          type: DEPENDENT
+          key: hpmsa.disks.discovery
+          lifetime: 30d
+          item_prototypes:
+            - uuid: 6829cb3ae9b7491996e7d73f028fc7a7
+              name: 'Disk {#DISK_LOC}: Health'
+              type: DEPENDENT
+              key: 'hpmsa.disk.health[{#DISK_ID}]'
+              value_type: TEXT
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.disks[?(@.id=="{#DISK_ID}")].health.first()'
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+              trigger_prototypes:
+                - uuid: ae53ba0dff97421c82a9f2805b92e430
+                  expression: 'last(/HP MSA P2000 G3/hpmsa.disk.health[{#DISK_ID}])<>"OK" and last(/HP MSA P2000 G3/hpmsa.disk.health[{#DISK_ID}])<>"N/A"'
+                  name: 'Disk {#DISK_LOC} health is not OK'
+                  priority: AVERAGE
+            - uuid: 8e58fba974d1463f9acecfcd91bfe8c4
+              name: 'Disk {#DISK_LOC}: Status'
+              type: DEPENDENT
+              key: 'hpmsa.disk.status[{#DISK_ID}]'
+              value_type: TEXT
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.disks[?(@.id=="{#DISK_ID}")].status.first()'
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+          master_item:
+            key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+          lld_macro_paths:
+            - lld_macro: '{#DISK_ID}'
+              path: $.id
+            - lld_macro: '{#DISK_LOC}'
+              path: $.location
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.disks
+        - uuid: d04d717c053d4b17a990ee0ab686cb54
+          name: 'Sensor discovery'
+          type: DEPENDENT
+          key: hpmsa.sensors.discovery
+          lifetime: 30d
+          item_prototypes:
+            - uuid: 67a2ca3d74ac4b11baa7363c7bfb7d46
+              name: 'Sensor {#SENSOR_NAME}: Status'
+              type: DEPENDENT
+              key: 'hpmsa.sensor.status[{#SENSOR_ID}]'
+              value_type: TEXT
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.sensors[?(@.id=="{#SENSOR_ID}")].status.first()'
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+              trigger_prototypes:
+                - uuid: 49aaf955d920480f9a59bf18d8cea7ed
+                  expression: 'last(/HP MSA P2000 G3/hpmsa.sensor.status[{#SENSOR_ID}])<>"OK"'
+                  name: 'Sensor {#SENSOR_NAME} status is not OK'
+                  priority: WARNING
+            - uuid: 472b9a4659b04a1a95a935ccab7229e3
+              name: 'Sensor {#SENSOR_NAME}: Value'
+              type: DEPENDENT
+              key: 'hpmsa.sensor.value[{#SENSOR_ID}]'
+              value_type: TEXT
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.sensors[?(@.id=="{#SENSOR_ID}")].value.first()'
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+            - uuid: 6d76a6dc305a45e58cae30825cedfb19
+              name: 'Sensor {#SENSOR_NAME}: Numeric value'
+              type: DEPENDENT
+              key: 'hpmsa.sensor.value_numeric[{#SENSOR_ID}]'
+              value_type: FLOAT
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.sensors[?(@.id=="{#SENSOR_ID}")].value_numeric.first()'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+          master_item:
+            key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+          lld_macro_paths:
+            - lld_macro: '{#SENSOR_ID}'
+              path: $.id
+            - lld_macro: '{#SENSOR_NAME}'
+              path: $.name
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.sensors
+        - uuid: efaec9ff379c4599956530b2a91ff1b2
+          name: 'Virtual disk discovery'
+          type: DEPENDENT
+          key: hpmsa.vdisks.discovery
+          lifetime: 30d
+          item_prototypes:
+            - uuid: 376ba81f87804356957fcf4b025d8a19
+              name: 'Vdisk {#VDISK_NAME}: Transfer rate'
+              type: DEPENDENT
+              key: 'hpmsa.vdisk.bps[{#VDISK_NAME}]'
+              units: Bps
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.vdisk_stats[?(@.id=="{#VDISK_NAME}")].bytes_per_second.first()'
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+            - uuid: 50e2c323b9d84071b1a9fddff53798fc
+              name: 'Vdisk {#VDISK_NAME}: Health'
+              type: DEPENDENT
+              key: 'hpmsa.vdisk.health[{#VDISK_NAME}]'
+              value_type: TEXT
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.vdisks[?(@.name=="{#VDISK_NAME}")].health.first()'
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+              trigger_prototypes:
+                - uuid: e5e5d341988b49ac88f285bf5a1aab58
+                  expression: 'last(/HP MSA P2000 G3/hpmsa.vdisk.health[{#VDISK_NAME}])<>"OK"'
+                  name: 'Vdisk {#VDISK_NAME} health is not OK'
+                  priority: AVERAGE
+            - uuid: d18e02d9a4f745a7b68d2dd918d178ab
+              name: 'Vdisk {#VDISK_NAME}: IOPS'
+              type: DEPENDENT
+              key: 'hpmsa.vdisk.iops[{#VDISK_NAME}]'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.vdisk_stats[?(@.id=="{#VDISK_NAME}")].iops.first()'
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+            - uuid: aa8ba04f63d442ccb4a62c7728004f94
+              name: 'Vdisk {#VDISK_NAME}: Status'
+              type: DEPENDENT
+              key: 'hpmsa.vdisk.status[{#VDISK_NAME}]'
+              value_type: TEXT
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.vdisks[?(@.name=="{#VDISK_NAME}")].status.first()'
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+          graph_prototypes:
+            - uuid: 95d248d079a245b680f4c5784a3375bd
+              name: 'Vdisk {#VDISK_NAME}: IOPS'
+              ymin_type_1: FIXED
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 2774A4
+                  item:
+                    host: 'HP MSA P2000 G3'
+                    key: 'hpmsa.vdisk.iops[{#VDISK_NAME}]'
+            - uuid: 573d63fae667476e9ba345a075ffb2eb
+              name: 'Vdisk {#VDISK_NAME}: Transfer rate'
+              ymin_type_1: FIXED
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 2774A4
+                  item:
+                    host: 'HP MSA P2000 G3'
+                    key: 'hpmsa.vdisk.bps[{#VDISK_NAME}]'
+          master_item:
+            key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+          lld_macro_paths:
+            - lld_macro: '{#VDISK_NAME}'
+              path: $.name
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.vdisks
+        - uuid: 4d492fa103f04c40bdb8224e7cad59ef
+          name: 'Volume discovery'
+          type: DEPENDENT
+          key: hpmsa.volumes.discovery
+          lifetime: 30d
+          item_prototypes:
+            - uuid: 549d6b88b1cb4a97b1dcf380e62b0930
+              name: 'Volume {#VOL_NAME}: Transfer rate'
+              type: DEPENDENT
+              key: 'hpmsa.vol.bps[{#VOL_NAME}]'
+              units: Bps
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.volume_stats[?(@.id=="{#VOL_NAME}")].bytes_per_second.first()'
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+            - uuid: bfb115f00fff44e98e0f3e95300588f1
+              name: 'Volume {#VOL_NAME}: Health'
+              type: DEPENDENT
+              key: 'hpmsa.vol.health[{#VOL_NAME}]'
+              value_type: TEXT
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.volumes[?(@.name=="{#VOL_NAME}")].health.first()'
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+              trigger_prototypes:
+                - uuid: 6b81bae9449744ed8b196729cb02c2ce
+                  expression: 'last(/HP MSA P2000 G3/hpmsa.vol.health[{#VOL_NAME}])<>"OK"'
+                  name: 'Volume {#VOL_NAME} health is not OK'
+                  priority: AVERAGE
+            - uuid: 65315b1058c64b9eb3116553ab651656
+              name: 'Volume {#VOL_NAME}: IOPS'
+              type: DEPENDENT
+              key: 'hpmsa.vol.iops[{#VOL_NAME}]'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.volume_stats[?(@.id=="{#VOL_NAME}")].iops.first()'
+              master_item:
+                key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+          graph_prototypes:
+            - uuid: 10e10e94246746079df12f58303b7300
+              name: 'Volume {#VOL_NAME}: IOPS'
+              ymin_type_1: FIXED
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 2774A4
+                  item:
+                    host: 'HP MSA P2000 G3'
+                    key: 'hpmsa.vol.iops[{#VOL_NAME}]'
+            - uuid: 1c5df22f7e4545e8935d0135cc86728c
+              name: 'Volume {#VOL_NAME}: Transfer rate'
+              ymin_type_1: FIXED
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 2774A4
+                  item:
+                    host: 'HP MSA P2000 G3'
+                    key: 'hpmsa.vol.bps[{#VOL_NAME}]'
+          master_item:
+            key: 'hp_msa.py["{HOST.CONN}","{$MSA_USER}","{$MSA_PASSWORD}"]'
+          lld_macro_paths:
+            - lld_macro: '{#VOL_NAME}'
+              path: $.name
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.volumes
+      macros:
+        - macro: '{$MSA_PASSWORD}'
+          value: '!manage'
+          description: 'HP MSA API password'
+        - macro: '{$MSA_USER}'
+          value: manage
+          description: 'HP MSA API username'
+
